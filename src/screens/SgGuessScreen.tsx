@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BackIcon } from '../components/Icons'
+import { BackIcon, ViewResetIcon } from '../components/Icons'
 import { GuessMap } from '../components/sgGuess/GuessMap'
 import { SgGuessDuelLobby } from '../components/sgGuess/SgGuessDuelLobby'
 import { SgGuessRevealScore } from '../components/sgGuess/SgGuessRevealScore'
 import { SgGuessHomeMenu } from '../components/sgGuess/SgGuessHomeMenu'
 import { SgGuessLeaderboardPanel } from '../components/sgGuess/SgGuessLeaderboardPanel'
 import { SgGuessMenuTabs, type SgGuessMenuTab } from '../components/sgGuess/SgGuessMenuTabs'
-import { StreetViewPanorama } from '../components/sgGuess/StreetViewPanorama'
+import {
+  StreetViewPanorama,
+  type StreetViewPanoramaHandle,
+} from '../components/sgGuess/StreetViewPanorama'
 import { useCouple } from '../context/CoupleContext'
 import { useOverscrollGuard } from '../hooks/useOverscrollGuard'
 import { useSgGuessDuel } from '../hooks/useSgGuessDuel'
@@ -96,6 +99,7 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
   const timedOutRef = useRef(false)
   const submittedRoundRef = useRef(false)
   const duelTimedOutRef = useRef(false)
+  const streetViewRef = useRef<StreetViewPanoramaHandle>(null)
 
   const duelCtl = useSgGuessDuel(coupleId, slot, Boolean(mapsApi))
 
@@ -391,6 +395,7 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
             className={`sg-guess__street-wrap${(inDuel ? activePhase : phase) === 'guess' ? ' is-dimmed' : ''}`}
           >
             <StreetViewPanorama
+              ref={streetViewRef}
               key={`${inDuel ? duelRoundIndex : roundIndex}-${
                 (inDuel ? duelRoundLocation : roundLocation)!.panoId ??
                 `${(inDuel ? duelRoundLocation : roundLocation)!.lat},${(inDuel ? duelRoundLocation : roundLocation)!.lng}`
@@ -399,6 +404,19 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
               location={(inDuel ? duelRoundLocation : roundLocation)!}
               interactive={(inDuel ? activePhase : phase) === 'explore'}
             />
+            {(inDuel ? activePhase : phase) === 'explore' ? (
+              <div className="sg-guess__street-controls">
+                <button
+                  type="button"
+                  className="sg-guess__street-control"
+                  onClick={() => streetViewRef.current?.resetView()}
+                  aria-label="Reset Street View to start"
+                  title="Reset view"
+                >
+                  <ViewResetIcon size={18} />
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {(inDuel ? activePhase : phase) === 'guess' ? (

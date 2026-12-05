@@ -385,6 +385,25 @@ export function LocateIcon({ size }: IconProps) {
   )
 }
 
+/** Minimal corner brackets — reset map to opening frame. */
+export function MapReframeIcon({ size }: IconProps) {
+  return (
+    <Frame size={size}>
+      <path d="M8 5H5v3M19 5h-3v3M5 19v-3h3M19 16h-3v3" />
+    </Frame>
+  )
+}
+
+/** Simple circular arrows — reset Street View to round start. */
+export function ViewResetIcon({ size }: IconProps) {
+  return (
+    <Frame size={size}>
+      <path d="M5 12a7 7 0 0 1 12-5M19 12a7 7 0 0 1-12 5" />
+      <path d="M15 5h4v4M9 19H5v-4" />
+    </Frame>
+  )
+}
+
 export function ListIcon({ size }: IconProps) {
   return (
     <Frame size={size}>
