@@ -149,6 +149,36 @@ export function HomeIcon({ size }: IconProps) {
   )
 }
 
+export function LeaderboardIcon({ size }: IconProps) {
+  return (
+    <Frame size={size}>
+      <path d="M6 20V10" strokeWidth="2.4" />
+      <path d="M12 20V4" strokeWidth="2.4" />
+      <path d="M18 20v-8" strokeWidth="2.4" />
+    </Frame>
+  )
+}
+
+export function BoltIcon({ size }: IconProps) {
+  return (
+    <Frame size={size}>
+      <path d="M13 3 6 13h5.5L11 21l7-11h-5.5z" fill="currentColor" stroke="none" />
+    </Frame>
+  )
+}
+
+export function StarIcon({ size }: IconProps) {
+  return (
+    <Frame size={size}>
+      <path
+        d="M12 3.8 14.2 9.5l6 .5-4.6 3.9 1.4 5.8L12 16.8 6 19.7l1.4-5.8-4.6-3.9 6-.5z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </Frame>
+  )
+}
+
 export function HeartIcon({ size }: IconProps) {
   return (
     <Frame size={size}>

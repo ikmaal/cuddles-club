@@ -29,6 +29,10 @@ create index if not exists sg_guess_duels_couple_active_idx
   on public.sg_guess_duels (couple_id)
   where status not in ('summary', 'aborted');
 
+create index if not exists sg_guess_duels_couple_history_idx
+  on public.sg_guess_duels (couple_id, updated_at desc)
+  where status = 'summary';
+
 alter table public.sg_guess_duels enable row level security;
 
 drop policy if exists "sg_duel_select_member" on public.sg_guess_duels;

@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BackIcon } from '../components/Icons'
 import { GuessMap } from '../components/sgGuess/GuessMap'
 import { SgGuessDuelLobby } from '../components/sgGuess/SgGuessDuelLobby'
+import { SgGuessRevealScore } from '../components/sgGuess/SgGuessRevealScore'
+import { SgGuessHomeMenu } from '../components/sgGuess/SgGuessHomeMenu'
+import { SgGuessLeaderboardPanel } from '../components/sgGuess/SgGuessLeaderboardPanel'
+import { SgGuessMenuTabs, type SgGuessMenuTab } from '../components/sgGuess/SgGuessMenuTabs'
 import { StreetViewPanorama } from '../components/sgGuess/StreetViewPanorama'
 import { useCouple } from '../context/CoupleContext'
 import { useOverscrollGuard } from '../hooks/useOverscrollGuard'
@@ -10,10 +14,16 @@ import { slotSubmitted } from '../lib/sgGuessDuel'
 import {
   distanceMeters,
   formatDistance,
+  GEOGUESS_MAX_ROUND_SCORE,
   scoreFromDistance,
   type LatLng,
 } from '../lib/geoguessrMath'
 import { googleMapsApiKey, loadGoogleMaps } from '../lib/googleMapsLoader'
+import {
+  reportClassicScore,
+  reportDuelScore,
+  reportPerfect5000,
+} from '../lib/sgGuessLeaderboard'
 import {
   findSingaporeStreetViewRound,
   SG_GUESS_ROUND_COUNT,
@@ -78,6 +88,7 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
   const [roundResults, setRoundResults] = useState<RoundResult[]>([])
   const [lastReveal, setLastReveal] = useState<RoundResult | null>(null)
   const [bestScore, setBestScore] = useState(() => readBestScore())
+  const [menuTab, setMenuTab] = useState<SgGuessMenuTab>('home')
   const [duelStarting, setDuelStarting] = useState(false)
 
   const mapsRef = useRef<typeof google.maps | null>(null)
@@ -192,9 +203,12 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
       }
       setLastReveal(result)
       setRoundResults((prev) => [...prev, result])
+      if (score === GEOGUESS_MAX_ROUND_SCORE) {
+        void reportPerfect5000(coupleId, slot).catch(() => {})
+      }
       setPhase('reveal')
     },
-    [guess, phase, roundLocation],
+    [coupleId, guess, phase, roundLocation, slot],
   )
 
   const nextRound = useCallback(async () => {
@@ -269,10 +283,25 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
       if (nextBest > prev) writeBestScore(nextBest)
       return nextBest
     })
-  }, [phase, roundResults])
+    void reportClassicScore(coupleId, slot, merged).catch(() => {})
+  }, [phase, roundResults, coupleId, slot])
+
+  useEffect(() => {
+    if (!inDuel || activePhase !== 'summary' || !slot) return
+    const mine = slot === 'a' ? duelCtl.duel?.score_a : duelCtl.duel?.score_b
+    if (typeof mine === 'number' && mine > 0) {
+      void reportDuelScore(coupleId, slot, mine).catch(() => {})
+    }
+  }, [activePhase, coupleId, duelCtl.duel?.score_a, duelCtl.duel?.score_b, inDuel, slot])
+
+  const onMenu = activePhase === 'menu' && !inDuel
 
   return (
-    <div className="screen screen--sg-guess" ref={screenRef}>
+    <div
+      className={`screen screen--sg-guess${onMenu ? ' screen--sg-menu' : ''}`}
+      ref={screenRef}
+    >
+      {!onMenu ? (
       <header className="sg-guess__top">
         <button
           type="button"
@@ -298,95 +327,34 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
           <span className="sg-guess__round-pill sg-guess__round-pill--ghost" aria-hidden />
         )}
       </header>
+      ) : null}
 
-      {activePhase === 'menu' ? (
-        <section className="sg-guess__menu">
-          <div className="sg-guess__hero">
-            <p className="sg-guess__tagline">
-              Explore real Google Street View across Singapore, then drop your pin on the map.
-            </p>
-            <ul className="sg-guess__feature-list">
-              <li>5 rounds · 3 minutes each</li>
-              <li>Official-style 0–5,000 distance scoring</li>
-              <li>Outdoor coverage · Singapore boundary only</li>
-            </ul>
-          </div>
-
-          {duelCtl.enabled ? (
-            <div className="sg-guess__duel-card">
-              <h2 className="sg-guess__duel-title">Live 1v1 duel</h2>
-              <p className="sg-guess__duel-copy">
-                Same Street View, same timer — you and {profile.namePartner} guess on your own phones.
-                Sign in on both devices (Us tab).
-              </p>
-              {openLobby && !inDuel ? (
-                <button
-                  type="button"
-                  className="sg-guess__btn sg-guess__btn--accent"
-                  disabled={duelCtl.duelBusy || !hasApiKey}
-                  onClick={() => {
-                    if (iAmReady) duelCtl.setDuelView('lobby')
-                    else void duelCtl.joinLobby()
-                  }}
-                >
-                  Join live lobby
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="sg-guess__btn sg-guess__btn--accent"
-                  disabled={duelCtl.duelBusy || !hasApiKey}
-                  onClick={() => void duelCtl.enterLobby()}
-                >
-                  {openLobby ? 'Re-open duel lobby' : 'Create live lobby'}
-                </button>
-              )}
-            </div>
+      {onMenu ? (
+        <>
+          {menuTab === 'home' ? (
+            <SgGuessHomeMenu
+              onBack={onBack}
+              bestScore={bestScore}
+              partnerName={profile.namePartner || 'your partner'}
+              hasApiKey={hasApiKey}
+              loadError={loadError}
+              duelError={duelCtl.duelError}
+              duelEnabled={duelCtl.enabled}
+              duelBusy={duelCtl.duelBusy}
+              openLobby={Boolean(openLobby)}
+              inDuel={inDuel}
+              onPlayClassic={() => void startGame()}
+              onCreateLobby={() => void duelCtl.enterLobby()}
+              onJoinLobby={() => {
+                if (iAmReady) duelCtl.setDuelView('lobby')
+                else void duelCtl.joinLobby()
+              }}
+            />
           ) : (
-            <p className="sg-guess__duel-hint">
-              Live duel needs Supabase + both of you signed in on the Us tab.
-            </p>
+            <SgGuessLeaderboardPanel coupleId={coupleId} slot={slot} profile={profile} />
           )}
-
-          {!hasApiKey ? (
-            <div className="sg-guess__notice sg-guess__notice--warn" role="alert">
-              <strong>Google Maps API key required</strong>
-              <p>
-                Add <code>VITE_GOOGLE_MAPS_API_KEY</code> to your <code>.env</code>. Enable the{' '}
-                <strong>Maps JavaScript API</strong> in Google Cloud (Street View uses the same
-                key).
-              </p>
-            </div>
-          ) : null}
-
-          {loadError ? (
-            <div className="sg-guess__notice sg-guess__notice--warn" role="alert">
-              {loadError}
-            </div>
-          ) : null}
-
-          {duelCtl.duelError ? (
-            <div className="sg-guess__notice sg-guess__notice--warn" role="alert">
-              {duelCtl.duelError}
-            </div>
-          ) : null}
-
-          <div className="sg-guess__menu-actions">
-            <button
-              type="button"
-              className="sg-guess__btn sg-guess__btn--primary"
-              disabled={!hasApiKey}
-              onClick={() => void startGame()}
-            >
-              Play classic game
-            </button>
-            {bestScore > 0 ? (
-              <p className="sg-guess__best">
-                Personal best: <strong>{bestScore.toLocaleString()}</strong> pts
-              </p>
-            ) : null}
-          </div>
-        </section>
+          <SgGuessMenuTabs active={menuTab} onChange={setMenuTab} />
+        </>
       ) : null}
 
       {activePhase === 'duel-lobby' && duelCtl.duel && slot ? (
@@ -519,23 +487,19 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
             return (
               <>
                 <div className="sg-guess__reveal-scores sg-guess__reveal-scores--duel">
-                  <div>
-                    <p className="sg-guess__reveal-points">{mine.score.toLocaleString()} pts</p>
-                    <p className="sg-guess__reveal-label">You</p>
+                  <SgGuessRevealScore score={mine.score} label="You">
                     <p className="sg-guess__reveal-distance">
                       {Number.isFinite(mine.distanceM) ? formatDistance(mine.distanceM) : 'No guess'}
                     </p>
-                  </div>
+                  </SgGuessRevealScore>
                   <span className="sg-guess__reveal-vs" aria-hidden>
                     vs
                   </span>
-                  <div>
-                    <p className="sg-guess__reveal-points">{rival.score.toLocaleString()} pts</p>
-                    <p className="sg-guess__reveal-label">{profile.namePartner}</p>
+                  <SgGuessRevealScore score={rival.score} label={profile.namePartner}>
                     <p className="sg-guess__reveal-distance">
                       {Number.isFinite(rival.distanceM) ? formatDistance(rival.distanceM) : 'No guess'}
                     </p>
-                  </div>
+                  </SgGuessRevealScore>
                 </div>
                 <GuessMap
                   mode="reveal"
@@ -566,13 +530,14 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
       {!inDuel && phase === 'reveal' && lastReveal ? (
         <div className="sg-guess__reveal">
           <div className="sg-guess__reveal-scores">
-            <p className="sg-guess__reveal-points">{lastReveal.score.toLocaleString()} pts</p>
-            <p className="sg-guess__reveal-distance">
-              {Number.isFinite(lastReveal.distanceM)
-                ? formatDistance(lastReveal.distanceM)
-                : 'No guess'}{' '}
-              away
-            </p>
+            <SgGuessRevealScore score={lastReveal.score}>
+              <p className="sg-guess__reveal-distance">
+                {Number.isFinite(lastReveal.distanceM)
+                  ? formatDistance(lastReveal.distanceM)
+                  : 'No guess'}{' '}
+                away
+              </p>
+            </SgGuessRevealScore>
           </div>
           <GuessMap mode="reveal" guess={lastReveal.guess} answer={lastReveal.answer} />
           <div className="sg-guess__reveal-actions">
@@ -608,8 +573,15 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
             >
               Back to menu
             </button>
-            <button type="button" className="sg-guess__btn sg-guess__btn--ghost" onClick={onBack}>
-              Back home
+            <button
+              type="button"
+              className="sg-guess__btn sg-guess__btn--ghost"
+              onClick={() => {
+                void duelCtl.leaveDuel()
+                setMenuTab('home')
+              }}
+            >
+              Back to menu
             </button>
           </div>
         </section>
@@ -638,8 +610,15 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
             <button type="button" className="sg-guess__btn sg-guess__btn--primary" onClick={() => void startGame()}>
               Play again
             </button>
-            <button type="button" className="sg-guess__btn sg-guess__btn--ghost" onClick={onBack}>
-              Back home
+            <button
+              type="button"
+              className="sg-guess__btn sg-guess__btn--ghost"
+              onClick={() => {
+                setMenuTab('home')
+                setPhase('menu')
+              }}
+            >
+              Back to menu
             </button>
           </div>
         </section>

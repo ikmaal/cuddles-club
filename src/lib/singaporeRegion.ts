@@ -16,6 +16,13 @@ export const SINGAPORE_POLYGON: LatLng[] = singapore.polygon.map(([lat, lng]) =>
   lng,
 }))
 
+type WaterRing = [number, number][]
+
+/** Sea / strait areas inside the territorial polygon — no Street View rounds here. */
+export const SINGAPORE_WATER_EXCLUSIONS: LatLng[][] = (
+  (singapore as unknown as { waterExclusions?: WaterRing[] }).waterExclusions ?? []
+).map((ring) => ring.map(([lat, lng]) => ({ lat, lng })))
+
 export const SINGAPORE_BOUNDARY_COLOR = singapore.boundaryColor
 
 function parseBbox(bbox: string): SingaporeBounds {
@@ -39,18 +46,15 @@ export function isInsideSingaporeBbox(point: LatLng): boolean {
   )
 }
 
-/** Ray-cast point-in-polygon on the Singapore boundary ring. */
-export function isInsideSingaporePolygon(point: LatLng): boolean {
-  if (!isInsideSingaporeBbox(point)) return false
-
+function isInsideRing(point: LatLng, ring: LatLng[]): boolean {
   const { lat, lng } = point
   let inside = false
 
-  for (let i = 0, j = SINGAPORE_POLYGON.length - 1; i < SINGAPORE_POLYGON.length; j = i++) {
-    const yi = SINGAPORE_POLYGON[i].lat
-    const xi = SINGAPORE_POLYGON[i].lng
-    const yj = SINGAPORE_POLYGON[j].lat
-    const xj = SINGAPORE_POLYGON[j].lng
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const yi = ring[i].lat
+    const xi = ring[i].lng
+    const yj = ring[j].lat
+    const xj = ring[j].lng
 
     const intersects =
       (yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
@@ -59,6 +63,22 @@ export function isInsideSingaporePolygon(point: LatLng): boolean {
   }
 
   return inside
+}
+
+/** Ray-cast point-in-polygon on the Singapore boundary ring. */
+export function isInsideSingaporePolygon(point: LatLng): boolean {
+  if (!isInsideSingaporeBbox(point)) return false
+  return isInsideRing(point, SINGAPORE_POLYGON)
+}
+
+/** Open-water zones to avoid for gameplay (still inside SG territorial polygon). */
+export function isInsideSingaporeWaterExclusion(point: LatLng): boolean {
+  return SINGAPORE_WATER_EXCLUSIONS.some((ring) => isInsideRing(point, ring))
+}
+
+/** Land-ish gameplay area: inside country polygon, not in mapped sea zones. */
+export function isOnSingaporeLand(point: LatLng): boolean {
+  return isInsideSingaporePolygon(point) && !isInsideSingaporeWaterExclusion(point)
 }
 
 function clampToBbox(point: LatLng): LatLng {
@@ -113,7 +133,9 @@ export function clampToSingaporePolygon(point: LatLng): LatLng {
   return best
 }
 
-export function randomLatLngInSingapore(maxAttempts = 48): LatLng {
+export function randomLatLngInSingapore(maxAttempts = 48, landOnly = false): LatLng {
+  const accepts = landOnly ? isOnSingaporeLand : isInsideSingaporePolygon
+
   for (let i = 0; i < maxAttempts; i++) {
     const candidate: LatLng = {
       lat:
@@ -123,7 +145,7 @@ export function randomLatLngInSingapore(maxAttempts = 48): LatLng {
         SINGAPORE_BOUNDS.west +
         Math.random() * (SINGAPORE_BOUNDS.east - SINGAPORE_BOUNDS.west),
     }
-    if (isInsideSingaporePolygon(candidate)) return candidate
+    if (accepts(candidate)) return candidate
   }
   return SINGAPORE_CENTER
 }

@@ -38,14 +38,30 @@ function addBaseTileLayer(map: L.Map): L.TileLayer {
   }).addTo(map)
 }
 
-function guessIcon(kind: 'guess' | 'answer' | 'rival') {
-  const color = kind === 'guess' ? '#e74c3c' : kind === 'rival' ? '#3498db' : '#27ae60'
-  return L.divIcon({
-    className: `sg-guess-pin sg-guess-pin--${kind}`,
-    html: `<span class="sg-guess-pin__dot" style="--pin-color:${color}"></span>`,
-    iconSize: [28, 36],
-    iconAnchor: [14, 34],
+const PIN_STYLE = {
+  guess: { fill: '#e74c3c', stroke: '#ffffff' },
+  rival: { fill: '#3498db', stroke: '#ffffff' },
+  answer: { fill: '#27ae60', stroke: '#ffffff' },
+} as const
+
+/** Pixel-fixed circles — center stays on the exact lat/lng when zooming. */
+function addGuessPoint(
+  overlay: L.LayerGroup,
+  coords: LatLng,
+  kind: keyof typeof PIN_STYLE,
+): L.CircleMarker {
+  const { fill, stroke } = PIN_STYLE[kind]
+  const marker = L.circleMarker([coords.lat, coords.lng], {
+    radius: 10,
+    fillColor: fill,
+    color: stroke,
+    weight: 3,
+    opacity: 1,
+    fillOpacity: 1,
+    interactive: false,
   })
+  marker.addTo(overlay)
+  return marker
 }
 
 function frameSingaporeOnly(map: L.Map): number {
@@ -96,6 +112,8 @@ export function GuessMap({ mode, guess, answer, rivalGuess, onPick }: GuessMapPr
       attributionControl: true,
       maxBounds: SINGAPORE_MAP_BOUNDS,
       maxBoundsViscosity: 1,
+      markerZoomAnimation: false,
+      zoomAnimation: true,
     })
 
     addBaseTileLayer(map)
@@ -114,8 +132,13 @@ export function GuessMap({ mode, guess, answer, rivalGuess, onPick }: GuessMapPr
 
     map.on('click', (event: L.LeafletMouseEvent) => {
       if (mode !== 'pick' || !onPickRef.current) return
-      if (!isInsideSingaporeBounds(event.latlng)) return
-      onPickRef.current(clampToSingaporeBounds(event.latlng))
+      const picked = event.latlng
+      if (!isInsideSingaporeBounds(picked)) return
+      const snapped = clampToSingaporeBounds(picked)
+      onPickRef.current({
+        lat: snapped.lat,
+        lng: snapped.lng,
+      })
     })
 
     mapRef.current = map
@@ -145,25 +168,16 @@ export function GuessMap({ mode, guess, answer, rivalGuess, onPick }: GuessMapPr
 
     overlay.clearLayers()
 
-    if (guess) {
-      L.marker([guess.lat, guess.lng], {
-        icon: guessIcon('guess'),
-        zIndexOffset: 1000,
-      }).addTo(overlay)
+    if (rivalGuess) {
+      addGuessPoint(overlay, rivalGuess, 'rival')
     }
 
-    if (rivalGuess) {
-      L.marker([rivalGuess.lat, rivalGuess.lng], {
-        icon: guessIcon('rival'),
-        zIndexOffset: 950,
-      }).addTo(overlay)
+    if (guess) {
+      addGuessPoint(overlay, guess, 'guess').bringToFront()
     }
 
     if (answer) {
-      L.marker([answer.lat, answer.lng], {
-        icon: guessIcon('answer'),
-        zIndexOffset: 1100,
-      }).addTo(overlay)
+      addGuessPoint(overlay, answer, 'answer').bringToFront()
     }
 
     const minZoom = minFrameZoomRef.current
@@ -193,10 +207,7 @@ export function GuessMap({ mode, guess, answer, rivalGuess, onPick }: GuessMapPr
         map.setZoom(minZoom)
         map.panTo(bounds.getCenter(), { animate: true })
       }
-    } else if (guess) {
-      const targetZoom = Math.max(minZoom, 13)
-      map.flyTo([guess.lat, guess.lng], targetZoom, { animate: true, duration: 0.4 })
-    } else {
+    } else if (!guess && !answer && !rivalGuess) {
       refitSingaporeFrame()
     }
   }, [guess, answer, rivalGuess, refitSingaporeFrame])

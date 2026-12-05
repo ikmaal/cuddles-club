@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MemberSlot } from '../lib/coupleSlot'
-import type { LatLng } from '../lib/geoguessrMath'
+import { GEOGUESS_MAX_ROUND_SCORE, type LatLng } from '../lib/geoguessrMath'
+import { reportPerfect5000 } from '../lib/sgGuessLeaderboard'
 import { findSingaporeStreetViewRound } from '../lib/singaporeGeoguess'
 import {
   abortDuel,
@@ -33,6 +34,7 @@ export function useSgGuessDuel(coupleId: string | null, slot: MemberSlot | null,
   duelRef.current = duel
 
   const mapsRef = useRef<typeof google.maps | null>(null)
+  const perfectRoundKeyRef = useRef<string | null>(null)
 
   const enabled = Boolean(isSupabaseConfigured && coupleId && slot)
 
@@ -78,6 +80,19 @@ export function useSgGuessDuel(coupleId: string | null, slot: MemberSlot | null,
     const id = window.setInterval(() => setClockTick((n) => n + 1), 1000)
     return () => window.clearInterval(id)
   }, [duel?.status, duel?.guess_deadline_at])
+
+  useEffect(() => {
+    if (!duel || duel.status !== 'reveal' || !slot || !duel.last_round) return
+
+    const key = `${duel.id}:${duel.last_round.round}`
+    if (perfectRoundKeyRef.current === key) return
+
+    const myScore = slot === 'a' ? duel.last_round.a.score : duel.last_round.b.score
+    if (myScore !== GEOGUESS_MAX_ROUND_SCORE) return
+
+    perfectRoundKeyRef.current = key
+    void reportPerfect5000(coupleId, slot).catch(() => {})
+  }, [coupleId, duel, slot])
 
   useEffect(() => {
     if (!enabled || !coupleId || !supabase) return

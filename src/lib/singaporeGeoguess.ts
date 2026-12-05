@@ -1,5 +1,9 @@
 import type { LatLng } from './geoguessrMath'
-import { isInsideSingaporePolygon, randomLatLngInSingapore } from './singaporeRegion'
+import {
+  isInsideSingaporePolygon,
+  isOnSingaporeLand,
+  randomLatLngInSingapore,
+} from './singaporeRegion'
 
 export const SG_GUESS_ROUND_COUNT = 5
 export const SG_GUESS_ROUND_SECONDS = 180
@@ -45,7 +49,7 @@ export const SINGAPORE_STREET_VIEW_SEEDS: LatLng[] = [
   { lat: 1.3201, lng: 103.7068 },
   { lat: 1.3656, lng: 103.7084 },
   { lat: 1.2834, lng: 103.8092 },
-].filter(isInsideSingaporePolygon)
+].filter(isOnSingaporeLand)
 
 export type StreetViewRoundLocation = LatLng & {
   panoId?: string
@@ -61,6 +65,10 @@ function shuffledSeeds(): LatLng[] {
   return list
 }
 
+const STREET_VIEW_PROBE_RADIUS_M = 450
+const WATER_PANO_HINT =
+  /\b(jetty|pier|wharf|boardwalk|marina|breakwater|floating|offshore|ferry terminal)\b/i
+
 function getPanorama(
   maps: typeof google.maps,
   service: google.maps.StreetViewService,
@@ -70,7 +78,7 @@ function getPanorama(
     service.getPanorama(
       {
         location,
-        radius: 800,
+        radius: STREET_VIEW_PROBE_RADIUS_M,
         source: maps.StreetViewSource.OUTDOOR,
       },
       (data, status) => {
@@ -84,6 +92,20 @@ function getPanorama(
   })
 }
 
+function panoramaLooksLikeWater(
+  data: google.maps.StreetViewPanoramaData,
+  answer: LatLng,
+): boolean {
+  if (!isOnSingaporeLand(answer)) return true
+
+  const description = data.location?.description ?? ''
+  const shortDescription = data.location?.shortDescription ?? ''
+  const label = `${description} ${shortDescription}`
+  if (WATER_PANO_HINT.test(label)) return true
+
+  return false
+}
+
 function panoramaToRoundLocation(
   data: google.maps.StreetViewPanoramaData,
 ): StreetViewRoundLocation | null {
@@ -92,6 +114,7 @@ function panoramaToRoundLocation(
 
   const answer: LatLng = { lat: latLng.lat(), lng: latLng.lng() }
   if (!isInsideSingaporePolygon(answer)) return null
+  if (panoramaLooksLikeWater(data, answer)) return null
 
   return {
     ...answer,
@@ -105,9 +128,9 @@ export async function findSingaporeStreetViewRound(
 ): Promise<StreetViewRoundLocation> {
   const service = new maps.StreetViewService()
   const probes: LatLng[] = [
-    ...Array.from({ length: 12 }, () => randomLatLngInSingapore()),
-    ...shuffledSeeds().slice(0, 8),
-  ].filter(isInsideSingaporePolygon)
+    ...Array.from({ length: 18 }, () => randomLatLngInSingapore(48, true)),
+    ...shuffledSeeds().slice(0, 10),
+  ].filter(isOnSingaporeLand)
 
   for (const probe of probes) {
     const data = await getPanorama(maps, service, probe)
