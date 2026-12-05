@@ -1,3 +1,4 @@
+import { BoltIcon } from '../Icons'
 import type { MemberSlot } from '../../lib/coupleSlot'
 import {
   duelMyReady,
@@ -11,7 +12,6 @@ interface SgGuessDuelLobbyProps {
   slot: MemberSlot
   profile: { nameYou: string; namePartner: string }
   isHost: boolean
-  realtimeOk: boolean
   duelBusy: boolean
   hasApiKey: boolean
   starting: boolean
@@ -36,7 +36,6 @@ export function SgGuessDuelLobby({
   slot,
   profile,
   isHost,
-  realtimeOk,
   duelBusy,
   hasApiKey,
   starting,
@@ -55,7 +54,7 @@ export function SgGuessDuelLobby({
   const startBlockedReason = !hasApiKey
     ? 'Google Maps API key required'
     : !myReady
-      ? 'Tap “I’m ready” first'
+      ? 'Tap ready to lock in'
       : !partnerReady
         ? `Waiting for ${partnerName}`
         : null
@@ -63,64 +62,70 @@ export function SgGuessDuelLobby({
   return (
     <section className="sg-duel-lobby" aria-labelledby="sg-duel-lobby-title">
       <div className="sg-duel-lobby__glow" aria-hidden />
+      <div className="sg-duel-lobby__glow sg-duel-lobby__glow--cool" aria-hidden />
 
       <header className="sg-duel-lobby__head">
-        <p className="sg-duel-lobby__kicker">Live 1v1</p>
-        <h2 id="sg-duel-lobby-title" className="sg-duel-lobby__title">
-          Duel lobby
-        </h2>
-        <p className={`sg-duel-lobby__sync${realtimeOk ? ' is-live' : ''}`} role="status">
-          <span className="sg-duel-lobby__sync-dot" aria-hidden />
-          {realtimeOk ? 'Synced — updates in real time' : 'Connecting…'}
+        <div className="sg-duel-lobby__title-row">
+          <span className="sg-duel-lobby__title-icon" aria-hidden>
+            <BoltIcon size={20} />
+          </span>
+          <div>
+            <p className="sg-duel-lobby__kicker">Live 1v1</p>
+            <h2 id="sg-duel-lobby-title" className="sg-duel-lobby__title">
+              Duel lobby
+            </h2>
+          </div>
+        </div>
+        <p className="sg-duel-lobby__tagline">
+          {bothReady
+            ? isHost
+              ? 'Everyone’s ready — start when you are.'
+              : `${partnerName} can start the match.`
+            : 'Same Street View · same timer · five rounds.'}
         </p>
       </header>
 
-      <div className="sg-duel-lobby__versus">
+      <div className={`sg-duel-lobby__arena${bothReady ? ' is-live' : ''}`}>
         <PlayerCard
           name={myName}
           initials={initials(myName)}
           ready={myReady}
-          role={isHost ? 'Host' : 'Guest'}
+          isHost={isHost}
           side="you"
         />
-        <span className="sg-duel-lobby__vs" aria-hidden>
-          VS
-        </span>
+        <div className="sg-duel-lobby__vs-wrap" aria-hidden>
+          <span className="sg-duel-lobby__vs-ring" />
+          <span className="sg-duel-lobby__vs">VS</span>
+        </div>
         <PlayerCard
           name={partnerName}
           initials={initials(partnerName)}
           ready={partnerReady}
-          role={partnerIsHost ? 'Host' : 'Guest'}
+          isHost={partnerIsHost}
           side="partner"
         />
       </div>
 
-      <ol className="sg-duel-lobby__steps">
-        <li className={realtimeOk ? 'done' : 'current'}>
-          <span>1</span> Both open SG Guess on your phones
-        </li>
-        <li className={bothReady ? 'done' : myReady || partnerReady ? 'current' : ''}>
-          <span>2</span> Both tap <strong>I&apos;m ready</strong>
-        </li>
-        <li className={bothReady ? 'current' : ''}>
-          <span>3</span> {isHost ? 'You start the duel' : 'Host taps Start duel'}
-        </li>
-      </ol>
+      <ul className="sg-duel-lobby__chips" aria-label="Match format">
+        <li>5 rounds</li>
+        <li>3 min each</li>
+        <li>0–5,000 pts</li>
+      </ul>
 
       <div className="sg-duel-lobby__actions">
         <button
           type="button"
-          className={`sg-guess__btn sg-guess__btn--primary sg-duel-lobby__ready${myReady ? ' is-on' : ''}`}
+          className={`sg-guess__btn sg-duel-lobby__ready${myReady ? ' is-on' : ''}`}
           disabled={duelBusy}
           onClick={() => onToggleReady(!myReady)}
         >
-          {myReady ? "I'm ready ✓" : "I'm ready"}
+          {myReady ? "Ready — tap to stand down" : "I'm ready"}
         </button>
 
         {isHost ? (
           <button
             type="button"
-            className="sg-guess__btn sg-guess__btn--accent sg-duel-lobby__start"
+            className={`sg-guess__btn sg-duel-lobby__start${bothReady ? ' is-armed' : ''}`}
             disabled={Boolean(startBlockedReason) || starting || duelBusy}
             onClick={onStart}
           >
@@ -128,9 +133,7 @@ export function SgGuessDuelLobby({
           </button>
         ) : (
           <p className="sg-duel-lobby__guest-hint">
-            {bothReady
-              ? 'Locked in — waiting for host to start.'
-              : `Ask ${partnerName} to join this lobby and tap ready.`}
+            {bothReady ? 'Locked in. Host will start the duel.' : `Waiting for ${partnerName}…`}
           </p>
         )}
 
@@ -140,7 +143,7 @@ export function SgGuessDuelLobby({
           </p>
         ) : null}
 
-        <button type="button" className="sg-guess__btn sg-guess__btn--ghost" onClick={onLeave}>
+        <button type="button" className="sg-guess__btn sg-guess__btn--ghost sg-duel-lobby__leave" onClick={onLeave}>
           Leave lobby
         </button>
       </div>
@@ -152,23 +155,29 @@ function PlayerCard({
   name,
   initials,
   ready,
-  role,
+  isHost,
   side,
 }: {
   name: string
   initials: string
   ready: boolean
-  role: string
+  isHost: boolean
   side: 'you' | 'partner'
 }) {
   return (
-    <div className={`sg-duel-lobby__player sg-duel-lobby__player--${side}${ready ? ' is-ready' : ''}`}>
-      <div className="sg-duel-lobby__avatar" aria-hidden>
-        {initials}
+    <article
+      className={`sg-duel-lobby__player sg-duel-lobby__player--${side}${ready ? ' is-ready' : ''}`}
+    >
+      <div className="sg-duel-lobby__avatar-wrap">
+        <div className="sg-duel-lobby__avatar" aria-hidden>
+          {initials}
+        </div>
+        {isHost ? <span className="sg-duel-lobby__host-badge">Host</span> : null}
       </div>
       <p className="sg-duel-lobby__name">{name}</p>
-      <p className="sg-duel-lobby__role">{role}</p>
-      <p className="sg-duel-lobby__status">{ready ? 'Ready' : 'Not ready'}</p>
-    </div>
+      <span className={`sg-duel-lobby__pill${ready ? ' is-ready' : ''}`}>
+        {ready ? 'Ready' : 'Waiting'}
+      </span>
+    </article>
   )
 }

@@ -363,7 +363,6 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
           slot={slot}
           profile={profile}
           isHost={duelCtl.isHost}
-          realtimeOk={duelCtl.realtimeOk}
           duelBusy={duelCtl.duelBusy}
           hasApiKey={hasApiKey}
           starting={duelStarting}
