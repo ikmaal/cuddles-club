@@ -897,6 +897,16 @@
 .screen--sg-menu {
   padding: 0;
   overflow: hidden;
+  min-height: 0;
+}
+
+.screen--sg-menu > .sg-home {
+  flex: 1;
+  min-height: 0;
+}
+
+.screen--sg-menu > .sg-home__tabs {
+  flex-shrink: 0;
 }
 
 .sg-home {
@@ -1023,6 +1033,9 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 0 14px 12px;
   display: flex;
   flex-direction: column;
@@ -1273,10 +1286,18 @@
   letter-spacing: -0.03em;
 }
 
+.sg-home--leaderboard {
+  flex: 1;
+  min-height: 0;
+}
+
 .sg-lb__scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 8px 14px 12px;
 }
 

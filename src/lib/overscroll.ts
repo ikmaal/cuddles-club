@@ -9,6 +9,7 @@ function isInteractive(target: EventTarget | null): boolean {
 export function bindScrollLock(element: HTMLElement): () => void {
   const onTouchMove = (event: TouchEvent) => {
     if (isInteractive(event.target)) return
+    if (isInsideScrollRegion(event.target)) return
     event.preventDefault()
   }
 
@@ -59,6 +60,9 @@ function isInsideScrollRegion(target: EventTarget | null): boolean {
       // Home manages its own touch lock.
       if (node.classList.contains('home')) return true
       if (node.classList.contains('home-lately__scroller')) return true
+      if (node.classList.contains('sg-home__scroll') || node.classList.contains('sg-lb__scroll')) {
+        return true
+      }
       if (
         node.classList.contains('places-map') ||
         node.classList.contains('leaflet-container')

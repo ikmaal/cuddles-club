@@ -6,7 +6,6 @@ import {
   clampToSingaporeBounds,
   isInsideSingaporeBounds,
   SINGAPORE_BOUNDS,
-  SINGAPORE_BOUNDARY_COLOR,
   SINGAPORE_POLYGON,
 } from '../../lib/singaporeGeoguess'
 
@@ -88,7 +87,6 @@ export function GuessMap({ mode, guess, answer, rivalGuess, onPick }: GuessMapPr
   const hostRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const overlayRef = useRef<L.LayerGroup | null>(null)
-  const frameRef = useRef<L.Polygon | null>(null)
   const minFrameZoomRef = useRef(11)
   const onPickRef = useRef(onPick)
   onPickRef.current = onPick
@@ -119,15 +117,6 @@ export function GuessMap({ mode, guess, answer, rivalGuess, onPick }: GuessMapPr
     addBaseTileLayer(map)
     overlayRef.current = L.layerGroup().addTo(map)
 
-    frameRef.current = L.polygon(SINGAPORE_POLYGON_LATLNGS, {
-      color: SINGAPORE_BOUNDARY_COLOR,
-      weight: 2,
-      opacity: 0.85,
-      fillColor: 'rgba(61, 214, 140, 0.08)',
-      fillOpacity: 1,
-      interactive: false,
-    }).addTo(map)
-
     minFrameZoomRef.current = frameSingaporeOnly(map)
 
     map.on('click', (event: L.LeafletMouseEvent) => {
@@ -157,7 +146,6 @@ export function GuessMap({ mode, guess, answer, rivalGuess, onPick }: GuessMapPr
       map.remove()
       mapRef.current = null
       overlayRef.current = null
-      frameRef.current = null
     }
   }, [mode, refitSingaporeFrame, refreshSize])
 
