@@ -300,6 +300,21 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
 
   const onMenu = activePhase === 'menu' && !inDuel
 
+  const playPhase = inDuel ? activePhase : phase
+  const roundSecondsLeft = inDuel ? duelCtl.secondsLeft : timeLeft
+  const guessLockedIn = Boolean(
+    inDuel && duelCtl.duel && slot && slotSubmitted(duelCtl.duel, slot),
+  )
+  const showTimeWarning =
+    (playPhase === 'explore' || playPhase === 'guess') &&
+    roundSecondsLeft > 0 &&
+    roundSecondsLeft <= 10 &&
+    !guessLockedIn
+  const timeWarningHint =
+    playPhase === 'guess'
+      ? 'Tap Guess! to lock in your answer.'
+      : 'Tap Guess, drop your pin, and lock it in.'
+
   return (
     <div
       className={`screen screen--sg-guess${onMenu ? ' screen--sg-menu' : ''}`}
@@ -391,6 +406,23 @@ export function SgGuessScreen({ onBack }: SgGuessScreenProps) {
       ((roundLocation && (phase === 'explore' || phase === 'guess')) ||
         (inDuel && duelRoundLocation && (activePhase === 'explore' || activePhase === 'guess'))) ? (
         <div className="sg-guess__play">
+          {showTimeWarning ? (
+            <div className="sg-guess__time-alert" role="status" aria-live="assertive">
+              <div
+                className={`sg-guess__time-alert-card${roundSecondsLeft <= 5 ? ' is-final' : ''}`}
+              >
+                <span className="sg-guess__time-alert-count" aria-hidden>
+                  {roundSecondsLeft}
+                </span>
+                <div className="sg-guess__time-alert-copy">
+                  <p className="sg-guess__time-alert-title">
+                    {roundSecondsLeft === 10 ? '10 seconds left' : `${roundSecondsLeft}s left`}
+                  </p>
+                  <p className="sg-guess__time-alert-sub">{timeWarningHint}</p>
+                </div>
+              </div>
+            </div>
+          ) : null}
           <div
             className={`sg-guess__street-wrap${(inDuel ? activePhase : phase) === 'guess' ? ' is-dimmed' : ''}`}
           >
